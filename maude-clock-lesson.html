@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Maude's Telling Time Clock</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --subtle: #f1f5f9;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --hour: #e11d48;
+      --minute: #2563eb;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --green-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --blue-bg: #dbeafe;
+      --blue-text: #1e40af;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --subtle: #334155;
+        --text: #f8fafc;
+        --muted: #cbd5e1;
+        --border: #475569;
+        --border-strong: #64748b;
+        --green-bg: #14532d;
+        --green-text: #bbf7d0;
+        --warn-bg: #78350f;
+        --warn-text: #fde68a;
+        --blue-bg: #1e3a8a;
+        --blue-text: #bfdbfe;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px 14px 40px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 560px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .problem-label {
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .score-label {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--green);
+    }
+
+    .track {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .track-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--subtle);
+      transition: background 0.2s ease;
+    }
+
+    .track-bar.active { background: var(--minute); }
+    .track-bar.solved { background: var(--green); }
+
+    .prompt-card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      padding: 16px 18px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .prompt-title {
+      font-size: 26px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .readout {
+      display: inline-block;
+      background: var(--subtle);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 18px;
+      font-size: 24px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .helper {
+      text-align: center;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .clock-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    svg.clock {
+      width: 100%;
+      max-width: 320px;
+      height: auto;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    .hand-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .hand-btn {
+      padding: 14px 10px;
+      border-radius: 16px;
+      border: 2px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .hand-btn.active-hour {
+      background: var(--hour);
+      border-color: var(--hour);
+      color: #ffffff;
+    }
+
+    .hand-btn.active-minute {
+      background: var(--minute);
+      border-color: var(--minute);
+      color: #ffffff;
+    }
+
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .num-btn {
+      padding: 10px 4px;
+      min-height: 54px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .num-btn.selected-hour {
+      background: var(--hour);
+      border-color: var(--hour);
+      color: #ffffff;
+    }
+
+    .num-btn.selected-minute {
+      background: var(--minute);
+      border-color: var(--minute);
+      color: #ffffff;
+    }
+
+    .num-main {
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .num-sub {
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0.8;
+      margin-top: 2px;
+    }
+
+    .banner {
+      padding: 14px 16px;
+      border-radius: 16px;
+      margin-bottom: 14px;
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.45;
+      border: 1.5px solid var(--border);
+    }
+
+    .banner.correct { background: var(--green-bg); color: var(--green-text); }
+    .banner.wrong { background: var(--warn-bg); color: var(--warn-text); }
+    .banner.demo { background: var(--blue-bg); color: var(--blue-text); }
+
+    .hint-box {
+      padding: 12px 16px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+      font-size: 16px;
+      line-height: 1.45;
+      background: var(--subtle);
+      border: 1.5px solid var(--border);
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 18px 20px;
+      border-radius: 18px;
+      border: none;
+      background: var(--green);
+      color: #ffffff;
+      font-size: 22px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+
+    .primary-btn.blue { background: var(--minute); }
+
+    .help-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .help-btn {
+      padding: 13px 14px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .help-btn.highlight {
+      border: 2.5px solid var(--minute);
+      background: var(--blue-bg);
+      color: var(--blue-text);
+    }
+
+    .celebration {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 24px;
+      padding: 32px 24px;
+      text-align: center;
+    }
+
+    .celebration h1 {
+      font-size: 32px;
+      margin: 10px 0 8px;
+    }
+
+    .skills-box {
+      background: var(--subtle);
+      border-radius: 16px;
+      padding: 16px 18px;
+      text-align: left;
+      margin: 20px 0 24px;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app"></div>
+
+  <script>
+    const PROBLEMS = [
+      { id: 1, level: "O'clock", targetHour: 3, targetMinute: 0, startHour: 9, startMinute: 30, prompt: "Show 3:00 on the clock", hint: "For o'clock, point the short red hour hand at the 3 and the long blue minute hand straight up at the 12.", hourExplain: "the short red hour hand points right at the 3", minuteExplain: "the long blue minute hand points straight up at the 12 for :00" },
+      { id: 2, level: "O'clock", targetHour: 7, targetMinute: 0, startHour: 11, startMinute: 15, prompt: "Show 7:00 on the clock", hint: "Point the short red hour hand at the 7, and put the long blue minute hand up at the 12 for :00.", hourExplain: "the short red hour hand points right at the 7", minuteExplain: "the long blue minute hand points straight up at the 12 for :00" },
+      { id: 3, level: "Half past", targetHour: 5, targetMinute: 30, startHour: 2, startMinute: 0, prompt: "Show 5:30 on the clock", hint: "For :30 (half past), the long blue minute hand points straight down at the 6, and the short red hour hand points at the 5.", hourExplain: "the short red hour hand points at the 5", minuteExplain: "the long blue minute hand points straight down at the 6 for :30" },
+      { id: 4, level: "Half past", targetHour: 10, targetMinute: 30, startHour: 4, startMinute: 15, prompt: "Show 10:30 on the clock", hint: "Put the short red hour hand on the 10 and the long blue minute hand straight down at the 6.", hourExplain: "the short red hour hand points at the 10", minuteExplain: "the long blue minute hand points straight down at the 6 for :30" },
+      { id: 5, level: "Quarter past", targetHour: 2, targetMinute: 15, startHour: 8, startMinute: 40, prompt: "Show 2:15 on the clock", hint: "Count by 5s from 12: 5, 10, 15! That means the long blue minute hand points at the 3, and the short red hour hand points at the 2.", hourExplain: "the short red hour hand points at the 2", minuteExplain: "the long blue minute hand points at the 3 for :15" },
+      { id: 6, level: "Quarter past", targetHour: 8, targetMinute: 15, startHour: 1, startMinute: 45, prompt: "Show 8:15 on the clock", hint: "Short red hour hand on the 8, and long blue minute hand on the 3 (5, 10, 15!).", hourExplain: "the short red hour hand points at the 8", minuteExplain: "the long blue minute hand points at the 3 for :15" },
+      { id: 7, level: "Quarter to", targetHour: 4, targetMinute: 45, startHour: 12, startMinute: 10, prompt: "Show 4:45 (quarter to 5)", hint: "4:45 is still in the 4 o'clock hour! Put the short red hour hand on the 4 and the long blue minute hand on the 9 for :45.", hourExplain: "the short red hour hand points at the 4", minuteExplain: "the long blue minute hand points at the 9 for :45" },
+      { id: 8, level: "Quarter to", targetHour: 9, targetMinute: 45, startHour: 3, startMinute: 20, prompt: "Show 9:45 (quarter to 10)", hint: "It's 9:45, so the hour is still 9 (not 10 yet!). Point the long blue minute hand at the 9 for :45.", hourExplain: "the short red hour hand points at the 9", minuteExplain: "the long blue minute hand points at the 9 for :45" },
+      { id: 9, level: "5-minute time", targetHour: 1, targetMinute: 20, startHour: 6, startMinute: 50, prompt: "Show 1:20 on the clock", hint: "Count by 5s around the clock: 1 is 5, 2 is 10, 3 is 15, 4 is 20! Short red hand on 1, long blue hand on 4.", hourExplain: "the short red hour hand points at the 1", minuteExplain: "the long blue minute hand points at the 4 for :20" },
+      { id: 10, level: "5-minute time", targetHour: 6, targetMinute: 35, startHour: 11, startMinute: 5, prompt: "Show 6:35 on the clock", hint: "Remember 6 is :30, so one more jump of 5 lands on 7 for :35! Short red hand on 6, long blue hand on 7.", hourExplain: "the short red hour hand points at the 6", minuteExplain: "the long blue minute hand points at the 7 for :35" }
+    ];
+
+    const CLOCK_NUMBERS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    const TAP_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+    let state = {
+      index: 0,
+      hour: PROBLEMS[0].startHour,
+      minute: PROBLEMS[0].startMinute,
+      selectedHand: "hour",
+      feedback: null,
+      showHint: false,
+      misses: 0,
+      solvedIds: [],
+      completed: false,
+      isDemoShowing: false,
+      timer: null
+    };
+
+    function formatTime(h, m) {
+      return h + ":" + (m < 10 ? "0" + m : m);
+    }
+
+    function minuteToNumber(m) {
+      return m === 0 ? 12 : m / 5;
+    }
+
+    function polarToXY(cx, cy, r, deg) {
+      const rad = ((deg - 90) * Math.PI) / 180;
+      return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+    }
+
+    function getFeedback(h, m, p) {
+      if (h === p.targetHour && m === p.targetMinute) {
+        return { ok: true, message: `Awesome job, Maude! Your clock says ${formatTime(h, m)} — that's right!` };
+      }
+      const targetMinNum = minuteToNumber(p.targetMinute);
+      const currentMinNum = minuteToNumber(m);
+      if (h === targetMinNum && currentMinNum === p.targetHour && p.targetHour !== targetMinNum) {
+        return { ok: false, message: "Ooh, you swapped the hands! Remember: the short RED hand is the hour, and the long BLUE hand is the minutes." };
+      }
+      const hourOk = h === p.targetHour;
+      const minuteOk = m === p.targetMinute;
+      if (minuteOk && !hourOk) {
+        if (p.targetMinute === 45 && h === (p.targetHour % 12) + 1) {
+          return { ok: false, message: `Almost! Your blue minute hand is right at :45, but ${formatTime(p.targetHour, p.targetMinute)} isn't ${h} o'clock yet — set the short red hour hand to ${p.targetHour}.` };
+        }
+        return { ok: false, message: `Almost! Your long blue minute hand is right, now move the short red hour hand — ${p.hourExplain}.` };
+      }
+      if (hourOk && !minuteOk) {
+        return { ok: false, message: `So close! Your short red hour hand is in the right spot. Now check the long blue minute hand — ${p.minuteExplain}.` };
+      }
+      return { ok: false, message: `Good try! Start with the short red hour hand (${p.hourExplain}), then move the long blue minute hand (${p.minuteExplain}).` };
+    }
+
+    function clearAutoTimer() {
+      if (state.timer) {
+        clearTimeout(state.timer);
+        state.timer = null;
+      }
+    }
+
+    function goToProblem(nextIndex) {
+      clearAutoTimer();
+      if (nextIndex >= PROBLEMS.length) {
+        state.completed = true;
+        render();
+        return;
+      }
+      const next = PROBLEMS[nextIndex];
+      state.index = nextIndex;
+      state.hour = next.startHour;
+      state.minute = next.startMinute;
+      state.selectedHand = "hour";
+      state.feedback = null;
+      state.showHint = false;
+      state.misses = 0;
+      state.isDemoShowing = false;
+      render();
+    }
+
+    function tapNumber(num) {
+      if (state.feedback && state.feedback.kind === "correct") return;
+      state.isDemoShowing = false;
+      if (state.selectedHand === "hour") {
+        state.hour = num;
+      } else {
+        state.minute = num === 12 ? 0 : num * 5;
+      }
+      if (state.feedback) state.feedback = null;
+      render();
+    }
+
+    function selectHand(hand) {
+      state.selectedHand = hand;
+      render();
+    }
+
+    function checkAnswer() {
+      const p = PROBLEMS[state.index];
+      if (state.isDemoShowing) {
+        state.feedback = { kind: "demo", text: 'That was the demo! Tap "Try It Myself!" to move the hands on your own.' };
+        render();
+        return;
+      }
+      const res = getFeedback(state.hour, state.minute, p);
+      if (res.ok) {
+        state.feedback = { kind: "correct", text: res.message };
+        if (!state.solvedIds.includes(p.id)) state.solvedIds.push(p.id);
+        render();
+        clearAutoTimer();
+        state.timer = setTimeout(() => goToProblem(state.index + 1), 1800);
+      } else {
+        state.misses += 1;
+        state.feedback = { kind: "wrong", text: res.message };
+        render();
+      }
+    }
+
+    function showMe() {
+      const p = PROBLEMS[state.index];
+      state.hour = p.targetHour;
+      state.minute = p.targetMinute;
+      state.isDemoShowing = true;
+      state.showHint = false;
+      state.feedback = {
+        kind: "demo",
+        text: `Watch how ${formatTime(p.targetHour, p.targetMinute)} looks: ${p.hourExplain}, and ${p.minuteExplain}. Ready to try it yourself?`
+      };
+      render();
+    }
+
+    function tryMyself() {
+      const p = PROBLEMS[state.index];
+      state.hour = p.startHour;
+      state.minute = p.startMinute;
+      state.isDemoShowing = false;
+      state.feedback = null;
+      render();
+    }
+
+    function toggleHint() {
+      state.showHint = !state.showHint;
+      render();
+    }
+
+    function playAgain() {
+      state.completed = false;
+      state.solvedIds = [];
+      goToProblem(0);
+    }
+
+    function render() {
+      const root = document.getElementById("app");
+      if (state.completed) {
+        const stars = PROBLEMS.map(p => state.solvedIds.includes(p.id) ? "⭐" : "☆").join(" ");
+        root.innerHTML = `
+          <div class="celebration">
+            <div style="font-size:64px;line-height:1.1;">🏆⭐🎉</div>
+            <h1>Way to go, Maude!</h1>
+            <p style="font-size:20px;color:var(--muted);margin:0 0 18px;">
+              You finished all 10 clock problems and got
+              <strong style="color:var(--green);">${state.solvedIds.length} of ${PROBLEMS.length} right!</strong>
+            </p>
+            <div style="font-size:26px;margin-bottom:20px;">${stars}</div>
+            <div class="skills-box">
+              <div style="font-weight:700;margin-bottom:6px;">Clock skills practiced today:</div>
+              <div>• O'clock (:00)</div>
+              <div>• Half past (:30)</div>
+              <div>• Quarter past (:15)</div>
+              <div>• Quarter to (:45)</div>
+              <div>• Counting by 5s (:20 and :35)</div>
+            </div>
+            <button class="primary-btn blue" onclick="playAgain()">Play Again</button>
+          </div>
+        `;
+        return;
+      }
+
+      const p = PROBLEMS[state.index];
+      const cx = 160, cy = 160;
+      const minuteAngle = (state.minute / 60) * 360;
+      const hourAngle = (state.hour % 12) * 30;
+      const hourTip = polarToXY(cx, cy, 56, hourAngle);
+      const minuteTip = polarToXY(cx, cy, 85, minuteAngle);
+
+      const ticks = Array.from({ length: 60 }, (_, i) => {
+        const major = i % 5 === 0;
+        const p1 = polarToXY(cx, cy, major ? 132 : 138, i * 6);
+        const p2 = polarToXY(cx, cy, 144, i * 6);
+        return `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${major ? 'var(--text)' : 'var(--border-strong)'}" stroke-width="${major ? 3 : 1.5}" stroke-linecap="round" />`;
+      }).join("");
+
+      const nums = CLOCK_NUMBERS.map((num, idx) => {
+        const pos = polarToXY(cx, cy, 114, idx * 30);
+        const selected = state.selectedHand === "hour" ? state.hour === num : minuteToNumber(state.minute) === num;
+        const color = state.selectedHand === "hour" ? "var(--hour)" : "var(--minute)";
+        return `
+          <g onclick="tapNumber(${num})" style="cursor:pointer;">
+            <circle cx="${pos.x}" cy="${pos.y}" r="19" fill="${selected ? color : 'var(--subtle)'}" stroke="${selected ? '#ffffff' : 'var(--border)'}" stroke-width="${selected ? 3 : 1.5}" />
+            <text x="${pos.x}" y="${pos.y}" text-anchor="middle" dominant-baseline="central" fill="${selected ? '#ffffff' : 'var(--text)'}" font-size="19" font-weight="800">${num}</text>
+          </g>
+        `;
+      }).join("");
+
+      const trackBars = PROBLEMS.map((item, idx) => {
+        const cls = state.solvedIds.includes(item.id) ? "solved" : idx === state.index ? "active" : "";
+        return `<div class="track-bar ${cls}"></div>`;
+      }).join("");
+
+      const padBtns = TAP_NUMBERS.map(num => {
+        const selected = state.selectedHand === "hour" ? state.hour === num : minuteToNumber(state.minute) === num;
+        const cls = selected ? (state.selectedHand === "hour" ? "selected-hour" : "selected-minute") : "";
+        const minLabel = num === 12 ? ":00" : (num * 5 < 10 ? ":0" + (num * 5) : ":" + (num * 5));
+        return `
+          <button type="button" class="num-btn ${cls}" onclick="tapNumber(${num})">
+            <span class="num-main">${num}</span>
+            ${state.selectedHand === "minute" ? `<span class="num-sub">${minLabel}</span>` : ""}
+          </button>
+        `;
+      }).join("");
+
+      let primaryBtn = `<button type="button" class="primary-btn" onclick="checkAnswer()">Check My Answer</button>`;
+      if (state.feedback && state.feedback.kind === "correct") {
+        primaryBtn = `<button type="button" class="primary-btn" onclick="goToProblem(${state.index + 1})">${state.index + 1 < PROBLEMS.length ? "Next Problem →" : "See My Trophy! →"}</button>`;
+      } else if (state.isDemoShowing) {
+        primaryBtn = `<button type="button" class="primary-btn blue" onclick="tryMyself()">Try It Myself!</button>`;
+      }
+
+      root.innerHTML = `
+        <div class="topbar">
+          <div class="problem-label">Problem ${p.id} of ${PROBLEMS.length} · ${p.level}</div>
+          <div class="score-label">${state.solvedIds.length} of ${PROBLEMS.length} right</div>
+        </div>
+        <div class="track">${trackBars}</div>
+        <div class="prompt-card">
+          <div class="prompt-title">${p.prompt}</div>
+          <div class="readout">Your clock says ${formatTime(state.hour, state.minute)}</div>
+        </div>
+        <div class="helper">
+          Tap any number on the clock to move the
+          <span style="color:${state.selectedHand === 'hour' ? 'var(--hour)' : 'var(--minute)'};">
+            ${state.selectedHand === "hour" ? "short red hour hand" : "long blue minute hand"}
+          </span>
+        </div>
+        <div class="clock-wrap">
+          <svg class="clock" viewBox="0 0 320 320">
+            <circle cx="${cx}" cy="${cy}" r="150" fill="var(--card)" stroke="var(--border-strong)" stroke-width="8" />
+            ${ticks}
+            <g onclick="selectHand('minute')" style="cursor:pointer;">
+              <line x1="${cx}" y1="${cy}" x2="${minuteTip.x}" y2="${minuteTip.y}" stroke="var(--minute)" stroke-width="10" stroke-linecap="round" />
+              <circle cx="${minuteTip.x}" cy="${minuteTip.y}" r="12" fill="var(--minute)" stroke="#ffffff" stroke-width="3" />
+            </g>
+            <g onclick="selectHand('hour')" style="cursor:pointer;">
+              <line x1="${cx}" y1="${cy}" x2="${hourTip.x}" y2="${hourTip.y}" stroke="var(--hour)" stroke-width="13" stroke-linecap="round" />
+              <circle cx="${hourTip.x}" cy="${hourTip.y}" r="13" fill="var(--hour)" stroke="#ffffff" stroke-width="3" />
+            </g>
+            ${nums}
+            <circle cx="${cx}" cy="${cy}" r="10" fill="var(--text)" stroke="#ffffff" stroke-width="3" />
+          </svg>
+        </div>
+        <div class="hand-row">
+          <button type="button" class="hand-btn ${state.selectedHand === 'hour' ? 'active-hour' : ''}" onclick="selectHand('hour')">Short Red Hour Hand</button>
+          <button type="button" class="hand-btn ${state.selectedHand === 'minute' ? 'active-minute' : ''}" onclick="selectHand('minute')">Long Blue Minute Hand</button>
+        </div>
+        <div class="numpad">${padBtns}</div>
+        ${state.feedback ? `<div class="banner ${state.feedback.kind}">${state.feedback.text}</div>` : ""}
+        ${state.showHint ? `<div class="hint-box"><strong>Hint:</strong> ${p.hint}</div>` : ""}
+        ${primaryBtn}
+        <div class="help-row">
+          <button type="button" class="help-btn" onclick="toggleHint()">${state.showHint ? "Hide Hint" : "Give Me a Hint"}</button>
+          <button type="button" class="help-btn ${state.misses >= 2 ? 'highlight' : ''}" onclick="showMe()">Show Me How</button>
+        </div>
+      `;
+    }
+
+    render();
+  </script>
+</body>
+</html>
